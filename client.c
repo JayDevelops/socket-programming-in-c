@@ -68,7 +68,13 @@ int main() {
     exit(EXIT_FAILURE);
   }
 
-  // structure for timeout
+  // connect to server
+  if (connect(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) <
+      0) {
+    perror("Connection failed");
+    exit(EXIT_FAILURE);
+  }
+
   struct timeval timeout = {TIMEOUT, 0};
 
   setsockopt(sock_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
