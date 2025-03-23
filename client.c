@@ -38,7 +38,7 @@ int main() {
   scanf("%d", &packet_size);
   printf("Enter inter packet delay (seconds): ");
   scanf("%lf", &inter_packet_delay);
-  printf("Enter server IP Address");
+  printf("Enter server IP Address: ");
   scanf("%s", server_ip);
 
   if (packet_size < 0) {
@@ -54,7 +54,7 @@ int main() {
 
   sock_fd = socket(AF_INET, SOCK_DGRAM, 0);
 
-  if (socket < 0) {
+  if (sock_fd < 0) {
     perror("Socket creation failed");
     exit(EXIT_FAILURE);
   }
@@ -84,14 +84,12 @@ int main() {
     packet.time_stamp = get_curr_time();
 
     // send packet
-    sendto(sock_fd, &packet, sizeof(packet), 0, (struct sockaddr *)&server_addr,
-           addr_len);
+    send(sock_fd, &packet, sizeof(packet), 0);
 
     struct Packet received_packet;
 
     int received_bytes =
-        recvfrom(sock_fd, &received_packet, sizeof(received_packet), 0,
-                 (struct sockaddr *)&server_addr, &addr_len);
+        recv(sock_fd, &received_packet, sizeof(received_packet), 0);
 
     double received_time = get_curr_time();
 

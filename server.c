@@ -52,7 +52,7 @@ int main() {
     exit(EXIT_FAILURE);
   }
 
-  printf("UDP Server listening on prot %d", PORT);
+  printf("UDP Server listening on port %d\n", PORT);
 
   while (1) {
     int received_bytes = recvfrom(server_fd, &packet, sizeof(packet), 0,
