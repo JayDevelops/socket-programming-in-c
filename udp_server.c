@@ -1,6 +1,9 @@
 
-#include <arpa/inet.h>  //Networking functions like inet_pton(), htons()
+#include <arpa/inet.h> //Networking functions like inet_pton(), htons()
+#include <errno.h>
 #include <netinet/in.h> //Defines Internet address structures.
+#include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>      //Standard I/O functions like printf()
 #include <stdlib.h>     //Standard functions like exit()
 #include <string.h>     //String operations like memset() and strlen()
@@ -10,6 +13,15 @@
 
 #define MAX_PACKET_SIZE 1024
 #define PORT 8080
+
+volatile bool running = true;
+
+void handle_signal(int sig) {
+  if (sig == SIGINT) {
+    printf("\nShutdown signal received. Exiting...\n");
+    running = false;
+  }
+}
 
 struct Packet {
   int sequence_number;
@@ -25,14 +37,16 @@ double get_curr_time() {
 int main() {
 
   int server_fd, new_socket;
-
-  double total_owd = 0.0;
-
   struct sockaddr_in address, client_addr;
 
   // stores the length of address structure
   socklen_t addrlen = sizeof(client_addr);
   struct Packet packet;
+
+  double total_owd = 0.0;
+  int packet_count = 0;
+
+  signal(SIGINT, handle_signal);
 
   // udp socket
   server_fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -53,22 +67,41 @@ int main() {
   }
 
   printf("UDP Server listening on port %d\n", PORT);
+  printf("Press CTRL + C to exit server");
 
-  while (1) {
-    int received_bytes = recvfrom(server_fd, &packet, sizeof(packet), 0,
-                                  (struct sockaddr *)&client_addr, &addrlen);
+  while (running) {
+    int received_bytes =
+        recvfrom(server_fd, &packet, sizeof(packet), MSG_DONTWAIT,
+                 (struct sockaddr *)&client_addr, &addrlen);
 
     if (received_bytes > 0) {
       double received_time = get_curr_time();
-      printf(
-          "Received packets: Seq = %d, Sent Time = %.6f, Received Time: %.6f\n",
-          packet.sequence_number, packet.time_stamp, received_time);
+      double owd = received_time - packet.time_stamp;
+
+      total_owd += owd;
+      packet_count++;
+
+      printf("Received packets: Seq = %d, Sent Time = %.6f, Received Time: "
+             "%.6f, OWD = %.6f sec\n",
+             packet.sequence_number, packet.time_stamp, received_time, owd);
 
       sendto(server_fd, &packet, sizeof(packet), 0,
              (struct sockaddr *)&client_addr, addrlen);
-    } else {
+    } else if (received_bytes < 0 &&
+               (errno != EAGAIN && errno != EWOULDBLOCK)) {
       perror("recvfrom failed");
     }
+  }
+
+  // calculate average owd
+  if (packet_count > 0) {
+    double average_owd = total_owd / packet_count;
+    printf("\nServer shutting down..");
+    printf("Total packets received: %d\n", packet_count);
+    printf("Average OWD: %.6f seconds\n", average_owd);
+  } else {
+    printf("Server shutting down...");
+    printf("No packets were received");
   }
 
   close(server_fd);
